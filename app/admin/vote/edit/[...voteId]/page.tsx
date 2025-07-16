@@ -42,32 +42,42 @@ export default function EditVote() {
         const setVoteListData = async () => {
             if (user?.sub == null) return;
             if (voteSocket?.connected) {
-                const res = await voteSocket.emitWithAck('getVoteDetailListWithVotes', { uid: user?.sub, voteId: params.voteId[0] });
-                const res2 = await voteSocket.emitWithAck('voteAllCounting', { uid: user?.sub, voteId: params.voteId[0] });
-                if (res2.status === "SUCCESS") {
-                    if (res2.data.count != 0) {
-                        setVoteResetRequired(true);
-                        setInputDisabled(true);
+                try {
+                    const res = await voteSocket.emitWithAck('getVoteDetailListWithVotes', { uid: user?.sub, voteId: params.voteId[0] });
+                    const res2 = await voteSocket.emitWithAck('voteAllCounting', { uid: user?.sub, voteId: params.voteId[0] });
+                    
+                    if (res2.status === "SUCCESS") {
+                        if (res2.data.count != 0) {
+                            setVoteResetRequired(true);
+                            setInputDisabled(true);
+                        }
                     }
+                    
+                    // choices 배열 유효성 검사
+                    const validChoices = Array.isArray(res.choices) ? res.choices : [];
+                    
+                    setVoteInfo({
+                        name: res.name || '',
+                        choices: validChoices,
+                        minChoices: res.minChoices || 0,
+                        maxChoices: res.maxChoices || 0,
+                        createdAt: res.createdAt || '',
+                        status: res.status || '',
+                        voteId: res.voteId || '',
+                        votes: res.voteCount || 0,
+                    });
+                    setUserInput({
+                        name: res.name || '',
+                        choices: validChoices,
+                        minChoices: res.minChoices || 0,
+                        maxChoices: res.maxChoices || 0,
+                    });
+                    setInputDisabled(false);
+                    setLoading(false);
+                } catch (error) {
+                    console.error('투표 정보 불러오기 오류:', error);
+                    setLoading(false);
                 }
-                setVoteInfo({
-                    name: res.name,
-                    choices: res.choices,
-                    minChoices: res.minChoices,
-                    maxChoices: res.maxChoices,
-                    createdAt: res.createdAt,
-                    status: res.status,
-                    voteId: res.voteId,
-                    votes: res.voteCount,
-                });
-                setUserInput({
-                    name: res.name,
-                    choices: res.choices,
-                    minChoices: res.minChoices,
-                    maxChoices: res.maxChoices,
-                });
-                setInputDisabled(false);
-                setLoading(false);
             }
         }
         setVoteListData();
@@ -186,9 +196,11 @@ export default function EditVote() {
         }
 
         let choiceStringLengthIsZero = false;
-        userInput.choices.map((choice) => {
-            if (choice.length == 0) choiceStringLengthIsZero = true;
-        })
+        if (Array.isArray(userInput.choices)) {
+            userInput.choices.map((choice) => {
+                if (choice.length == 0) choiceStringLengthIsZero = true;
+            })
+        }
 
         if (choiceStringLengthIsZero) {
             alert("[투표 선택지]는 빈 칸이 허용되지 않습니다.");
@@ -215,10 +227,12 @@ export default function EditVote() {
             return;
         }
 
-        const checkJungbok = new Set(userInput.choices);
-        if (checkJungbok.size != userInput.choices.length) {
-            alert("[투표 선택지]의 선택지 중 중복되는 선택지가 있습니다.\n같은 선택지가 2개 이상 존재할 수 없습니다.");
-            return;
+        if (Array.isArray(userInput.choices)) {
+            const checkJungbok = new Set(userInput.choices);
+            if (checkJungbok.size != userInput.choices.length) {
+                alert("[투표 선택지]의 선택지 중 중복되는 선택지가 있습니다.\n같은 선택지가 2개 이상 존재할 수 없습니다.");
+                return;
+            }
         }
 
         setInputDisabled(true);
@@ -291,13 +305,13 @@ export default function EditVote() {
                         <tbody>
                         <tr>
                             <td>{voteInfo?.name}</td>
-                            <td>{voteInfo?.choices?.map((data, key) => {
+                            <td>{Array.isArray(voteInfo?.choices) ? voteInfo.choices.map((choice, key) => {
                                 return (
                                     <div key={'choice-' + key}>
-                                        {key + 1}. {data} <br/>
+                                        {key + 1}. {choice} <br/>
                                     </div>
                                 )
-                            })}</td>
+                            }) : '선택지 없음'}</td>
                             <td>
                                 {
                                     voteInfo?.status.length == 0 ? "" : voteInfo?.status === "시작" ?
@@ -394,7 +408,7 @@ export default function EditVote() {
                 />
 
                 <div className={styles.formTitle}>투표 선택지</div>
-                {userInput.choices.map((choice, key) => (
+                {Array.isArray(userInput.choices) ? userInput.choices.map((choice, key) => (
                     <InputGroup key={key} className={styles.inputGroup}>
                         <InputGroup.Text className={styles.inputNumber}>{key + 1}</InputGroup.Text>
                         <Form.Control
@@ -408,7 +422,7 @@ export default function EditVote() {
                             }}
                         />
                     </InputGroup>
-                ))}
+                )) : <div>선택지를 불러올 수 없습니다.</div>}
                 <ButtonGroup className={styles.buttonGroup}>
                     <Button
                         className={styles.buttonGroupButton}

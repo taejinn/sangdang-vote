@@ -155,13 +155,19 @@ export default function CountVote() {
                     </tr>
                     </thead>
                     <tbody>
-                        {votes?.map((data, key) => (
+                        {Array.isArray(votes) ? votes.map((data, key) => (
                             <tr key={`tr-${key}`}>
                                 <td id={styles.choice}>{data.choice}</td>
                                 <td id={styles.votes}>{data.votes}표</td>
                                 <td id={styles.ratio}>{data.ratio}%</td>
                             </tr>
-                        ))}
+                        )) : (
+                            <tr>
+                                <td colSpan={3} style={{textAlign: "center"}}>
+                                    투표 집계 데이터를 불러올 수 없습니다.
+                                </td>
+                            </tr>
+                        )}
                     </tbody>
                 </Table>
 

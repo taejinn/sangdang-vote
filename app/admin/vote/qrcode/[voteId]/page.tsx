@@ -45,21 +45,26 @@ export default function QrcodeView() {
             try {
                 if (voteSocket?.connected) {
                     const res = await voteSocket.emitWithAck('getVoteDetail', { uid: user?.sub, voteId: params.voteId });
+                    
+                    // choices 배열 유효성 검사
+                    const validChoices = Array.isArray(res.choices) ? res.choices : [];
+                    
                     setVoteInfo({
-                        name: res.name,
-                        choices: res.choices,
-                        minChoices: res.minChoices,
-                        maxChoices: res.maxChoices,
-                        createdAt: res.createdAt,
-                        status: res.status,
-                        voteId: res.voteId,
-                        votes: res.voteCount,
+                        name: res.name || '',
+                        choices: validChoices,
+                        minChoices: res.minChoices || 0,
+                        maxChoices: res.maxChoices || 0,
+                        createdAt: res.createdAt || '',
+                        status: res.status || '',
+                        voteId: res.voteId || '',
+                        votes: res.voteCount || 0,
                     });
                     setLoading(false);
                 }
             } catch (e) {
-                console.error(e);
+                console.error('투표 정보 불러오기 오류:', e);
                 alert("서버와 통신 중 오류가 발생하였습니다. 새로고침 후 다시 시도해주세요.");
+                setLoading(false);
             }
         }
         setVoteListData();
@@ -99,13 +104,13 @@ export default function QrcodeView() {
                     <tbody>
                     <tr>
                         <td>{voteInfo?.name}</td>
-                        <td>{voteInfo?.choices?.map((data, key) => {
+                        <td>{Array.isArray(voteInfo?.choices) ? voteInfo.choices.map((choice, key) => {
                             return (
                                 <div key={'choice-' + key}>
-                                    {key + 1}. {data} <br/>
+                                    {key + 1}. {choice} <br/>
                                 </div>
                             )
-                        })}</td>
+                        }) : '선택지 없음'}</td>
                         <td>
                             {
                                 voteInfo?.status.length == 0 ? "" : voteInfo?.status === "시작" ?

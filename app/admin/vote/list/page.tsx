@@ -20,7 +20,7 @@ export default function List() {
     const {voteSocket} = useSocket();
     const { user } = useUser()
     const [loading, setLoading] = useState(true);
-    const [voteList, setVoteList] = useState<[ {
+    const [voteList, setVoteList] = useState<Array<{
         name: string,
         choices: string[],
         minChoices: number,
@@ -28,15 +28,30 @@ export default function List() {
         createdAt: string,
         status: string,
         voteId: string
-    } ] | []>([]);
+    }>>([]);
 
     useEffect(() => {
         const setVoteListData = async () => {
             if (user?.sub == null) return;
             if (voteSocket?.connected) {
-                const res = await voteSocket.emitWithAck('getAllVoteList', { uid: user?.sub });
-                setVoteList(res);
-                setLoading(false);
+                try {
+                    const res = await voteSocket.emitWithAck('getAllVoteList', { uid: user?.sub });
+                    // 응답이 배열인지 확인하고 각 항목의 choices도 배열인지 확인
+                    if (Array.isArray(res)) {
+                        const validatedRes = res.map(item => ({
+                            ...item,
+                            choices: Array.isArray(item.choices) ? item.choices : []
+                        }));
+                        setVoteList(validatedRes);
+                    } else {
+                        setVoteList([]);
+                    }
+                    setLoading(false);
+                } catch (error) {
+                    console.error('투표 목록 불러오기 오류:', error);
+                    setVoteList([]);
+                    setLoading(false);
+                }
             }
         }
         const voteUpdateInterval = setInterval(async ()=>{
@@ -90,7 +105,7 @@ export default function List() {
                     </tr>
                     </thead>
                     <tbody>
-                        {voteList.map((data, key) => {
+                        {Array.isArray(voteList) ? voteList.map((data, key) => {
                             return (
                                 <tr key={key}>
                                     <td style={{textAlign: "center"}}>
@@ -104,13 +119,13 @@ export default function List() {
                                         </Button>
                                     </td>
                                     <td>{data.name}</td>
-                                    <td>{data.choices.map((data, key) => {
+                                    <td>{Array.isArray(data.choices) ? data.choices.map((choice, choiceKey) => {
                                         return (
-                                            <div key={'choice-' + key}>
-                                                {key + 1}. {data} <br/>
+                                            <div key={'choice-' + choiceKey}>
+                                                {choiceKey + 1}. {choice} <br/>
                                             </div>
                                         )
-                                    })}</td>
+                                    }) : '선택지 없음'}</td>
                                     <td>{data.status === "시작" ? <Badge bg="success">시작</Badge> :
                                         <Badge bg="danger">종료</Badge>}</td>
                                     <td>{data.minChoices}</td>
@@ -119,7 +134,13 @@ export default function List() {
                                     <td>{data.voteId}</td>
                                 </tr>
                             )
-                        })}
+                        }) : (
+                            <tr>
+                                <td colSpan={8} style={{textAlign: "center"}}>
+                                    투표 목록을 불러올 수 없습니다.
+                                </td>
+                            </tr>
+                        )}
                     </tbody>
                 </Table>
             </AdminContainer>
